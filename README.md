@@ -19,11 +19,15 @@ apk update && apk add curl
 curl -fsSL https://raw.githubusercontent.com/xiananrain/alpine_hy2-vless/main/hy2.sh -o hy2.sh && chmod +x hy2.sh && sh hy2.sh
 ```
 
+运行后打开管理面板，选 1 安装；直接安装可用 `sh hy2.sh install`。
+
 ### VLESS+Reality
 
 ```bash
 wget -O vless-reality.sh "https://raw.githubusercontent.com/xiananrain/alpine_hy2-vless/main/vless-reality.sh" && sh vless-reality.sh
 ```
+
+运行后打开管理面板，选 1 安装；直接安装可用 `sh vless-reality.sh install`。
 
 ## Hysteria2
 
@@ -81,6 +85,45 @@ hysteria2://<password>@<server_address>:<port>/?sni=<sni>&alpn=h3&insecure=<inse
 
 **allowInsecure 迁移说明**：新版 Xray-core 已移除 `allowInsecure`（跳过证书验证）选项。自定义证书（含自签名）模式下，脚本会在链接中携带 `pinSHA256` 证书指纹：官方 hysteria2 客户端在 `insecure=1 + pinSHA256` 时仍会校验指纹；Xray 系客户端（v2rayNG 等）检测到指纹后自动改用 `pinnedPeerCertSha256`，不再依赖已被移除的 `allowInsecure`。更换证书后指纹会变化，需重新运行脚本生成新链接。ACME 模式使用受信任证书，无需指纹。
 
+### 管理面板
+
+运行 `sh hy2.sh` 打开管理面板：
+
+```
+1. 安装/重装 Hysteria2
+2. 卸载 Hysteria2
+3. 启动服务
+4. 停止服务
+5. 重启服务
+6. 查看服务状态
+7. 查看配置文件
+8. 查看实时日志
+9. 查看实时错误日志
+0. 退出
+```
+
+### 快捷命令 hy2
+
+把脚本装成系统命令后，不用每次进菜单，直接用 `hy2` 管理服务：
+
+```bash
+cp hy2.sh /usr/local/bin/hy2
+chmod +x /usr/local/bin/hy2
+```
+
+```bash
+hy2              # 打开菜单
+hy2 install      # 安装/重装
+hy2 uninstall    # 卸载
+hy2 start        # 启动服务
+hy2 stop         # 停止服务
+hy2 restart      # 重启服务
+hy2 status       # 查看服务状态
+hy2 config       # 查看配置文件（/etc/hysteria/config.yaml）
+hy2 logs         # 查看实时日志（Ctrl+C 退出）
+hy2 logs-error   # 查看实时错误日志（Ctrl+C 退出）
+```
+
 ### 管理命令
 
 ```bash
@@ -123,6 +166,45 @@ service hysteria restart
 3. **UUID**：回车则随机生成。
 
 安装完成后输出服务器地址、端口、UUID、SNI、PublicKey、ShortId 和分享链接，链接同时保存到 `/root/vless_reality_link.txt`。
+
+### 管理面板
+
+运行 `sh vless-reality.sh` 打开管理面板：
+
+```
+1. 安装/重装 VLESS+Reality
+2. 卸载 VLESS+Reality
+3. 启动服务
+4. 停止服务
+5. 重启服务
+6. 查看服务状态
+7. 查看服务端配置文件
+8. 查看实时日志
+9. 查看实时错误日志
+0. 退出
+```
+
+### 快捷命令 vlr
+
+把脚本装成系统命令后，不用每次进菜单，直接用 `vlr` 管理服务：
+
+```bash
+cp vless-reality.sh /usr/local/bin/vlr
+chmod +x /usr/local/bin/vlr
+```
+
+```bash
+vlr              # 打开菜单
+vlr install      # 安装/重装
+vlr uninstall    # 卸载
+vlr start        # 启动服务
+vlr stop         # 停止服务
+vlr restart      # 重启服务
+vlr status       # 查看服务状态
+vlr config       # 查看服务端配置文件（/usr/local/etc/xray/config.json）
+vlr logs         # 查看实时日志（Ctrl+C 退出）
+vlr logs-error   # 查看实时错误日志（Ctrl+C 退出）
+```
 
 ### 管理命令
 

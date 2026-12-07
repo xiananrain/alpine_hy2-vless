@@ -20,20 +20,6 @@ c_yellow() { printf "${YELLOW}%s${NC}\n" "$1" >&2; }
 printf "${YELLOW}Xray VLESS + Reality Alpine 一键安装${NC}\n"
 printf "---------------------------------------\n"
 
-# --- 依赖包安装 ---
-c_yellow "正在安装必要的软件包..."
-apk update >/dev/null 2>&1
-for pkg in curl wget openssl unzip openrc; do
-    if ! apk info -e "$pkg" >/dev/null 2>&1; then
-        printf "正在安装 %s...\n" "$pkg" >&2
-        if ! apk add "$pkg" >/dev/null 2>&1; then
-            c_red "错误: 安装 $pkg 失败，请手动安装后重试。"
-            exit 1
-        fi
-    fi
-done
-c_green "依赖包安装成功。"
-
 # --- 辅助函数 ---
 
 # 生成 UUID（优先用内核随机源）
@@ -68,6 +54,21 @@ get_server_ip() {
     c_red "错误: 无法获取服务器公网 IP，请检查网络连接。"
     exit 1
 }
+
+do_install() {
+# --- 依赖包安装 ---
+c_yellow "正在安装必要的软件包..."
+apk update >/dev/null 2>&1
+for pkg in curl wget openssl unzip openrc; do
+    if ! apk info -e "$pkg" >/dev/null 2>&1; then
+        printf "正在安装 %s...\n" "$pkg" >&2
+        if ! apk add "$pkg" >/dev/null 2>&1; then
+            c_red "错误: 安装 $pkg 失败，请手动安装后重试。"
+            exit 1
+        fi
+    fi
+done
+c_green "依赖包安装成功。"
 
 # --- 用户输入 ---
 DEFAULT_PORT="50002"
@@ -270,3 +271,101 @@ printf "  cat /usr/local/etc/xray/config.json - 查看配置文件\n"
 printf "一键卸载:\n"
 printf "  service xray stop; rc-update del xray; rm /etc/init.d/xray; rm /usr/local/bin/xray; rm -rf /usr/local/etc/xray\n"
 printf "------------------------------------------------------------------------\n"
+}
+
+# --- 管理功能 ---
+
+do_uninstall() {
+    c_yellow "正在卸载 VLESS+Reality..."
+    read -p "确认卸载吗？将停止服务并删除配置文件与二进制文件 [y/N]: " confirm
+    case "$confirm" in
+        y|Y|yes|YES) ;;
+        *) printf "已取消。\n"; return ;;
+    esac
+    service xray stop >/dev/null 2>&1
+    rc-update del xray >/dev/null 2>&1
+    rm -f /etc/init.d/xray /usr/local/bin/xray
+    rm -rf /usr/local/etc/xray
+    c_green "VLESS+Reality 已卸载。"
+}
+
+do_start() { service xray start; }
+do_stop() { service xray stop; }
+do_restart() { service xray restart; }
+do_status() { service xray status; }
+
+do_config() {
+    if [ -f /usr/local/etc/xray/config.json ]; then
+        cat /usr/local/etc/xray/config.json
+    else
+        c_red "配置文件不存在：/usr/local/etc/xray/config.json（服务尚未安装）"
+    fi
+}
+
+do_logs() {
+    if [ -f /var/log/xray/access.log ]; then
+        c_yellow "正在查看实时日志（Ctrl+C 退出）..."
+        tail -f /var/log/xray/access.log
+    else
+        c_red "日志文件不存在：/var/log/xray/access.log"
+    fi
+}
+
+do_logs_error() {
+    if [ -f /var/log/xray/error.log ]; then
+        c_yellow "正在查看实时错误日志（Ctrl+C 退出）..."
+        tail -f /var/log/xray/error.log
+    else
+        c_red "日志文件不存在：/var/log/xray/error.log"
+    fi
+}
+
+show_menu() {
+    while true; do
+        printf "\n========== VLESS+Reality 管理面板 ==========\n"
+        printf "1. 安装/重装 VLESS+Reality\n"
+        printf "2. 卸载 VLESS+Reality\n"
+        printf "3. 启动服务\n"
+        printf "4. 停止服务\n"
+        printf "5. 重启服务\n"
+        printf "6. 查看服务状态\n"
+        printf "7. 查看服务端配置文件\n"
+        printf "8. 查看实时日志\n"
+        printf "9. 查看实时错误日志\n"
+        printf "0. 退出\n"
+        printf "============================================\n"
+        read -p "请选择 [0-9]: " choice
+        case "$choice" in
+            1) do_install ;;
+            2) do_uninstall ;;
+            3) do_start ;;
+            4) do_stop ;;
+            5) do_restart ;;
+            6) do_status ;;
+            7) do_config ;;
+            8) do_logs ;;
+            9) do_logs_error ;;
+            0) exit 0 ;;
+            *) c_red "无效选项，请重新输入。" ;;
+        esac
+    done
+}
+
+# --- 快捷命令分发：不带参数打开菜单 ---
+case "$1" in
+    "") show_menu ;;
+    install) do_install ;;
+    uninstall) do_uninstall ;;
+    start) do_start ;;
+    stop) do_stop ;;
+    restart) do_restart ;;
+    status) do_status ;;
+    config) do_config ;;
+    logs) do_logs ;;
+    logs-error) do_logs_error ;;
+    help|--help|-h)
+        printf "用法: sh vless-reality.sh [install|uninstall|start|stop|restart|status|config|logs|logs-error]\n"
+        printf "不带参数: 打开菜单\n"
+        ;;
+    *) c_red "未知命令: $1"; printf "用法: sh vless-reality.sh [install|uninstall|start|stop|restart|status|config|logs|logs-error]\n"; exit 1 ;;
+esac

@@ -10,23 +10,6 @@ NC='\033[0m' # 无颜色
 echo -e "${YELLOW}Hysteria 2 Alpine Linux 安装脚本${NC}"
 echo "---------------------------------------"
 
-# --- 依赖包安装 ---
-echo -e "${YELLOW}正在安装必要的软件包...${NC}" >&2
-apk update >/dev/null
-REQUIRED_PKGS="wget curl git openssl openrc lsof coreutils" 
-for pkg in $REQUIRED_PKGS; do
-    if ! apk info -e $pkg &>/dev/null; then
-        echo "正在安装 $pkg..." >&2
-        if ! apk add $pkg > /dev/null; then 
-            echo -e "${RED}错误: 安装 $pkg 失败。请手动安装后重试。${NC}" >&2
-            exit 1
-        fi
-    else
-        echo "$pkg 已安装。" >&2
-    fi
-done
-echo -e "${GREEN}依赖包安装成功。${NC}" >&2
-
 # --- 辅助函数 ---
 
 # 生成符合RFC 4122标准的UUIDv4函数
@@ -85,6 +68,24 @@ get_server_address() {
     exit 1
 }
 
+
+do_install() {
+# --- 依赖包安装 ---
+echo -e "${YELLOW}正在安装必要的软件包...${NC}" >&2
+apk update >/dev/null
+REQUIRED_PKGS="wget curl git openssl openrc lsof coreutils" 
+for pkg in $REQUIRED_PKGS; do
+    if ! apk info -e $pkg &>/dev/null; then
+        echo "正在安装 $pkg..." >&2
+        if ! apk add $pkg > /dev/null; then 
+            echo -e "${RED}错误: 安装 $pkg 失败。请手动安装后重试。${NC}" >&2
+            exit 1
+        fi
+    else
+        echo "$pkg 已安装。" >&2
+    fi
+done
+echo -e "${GREEN}依赖包安装成功。${NC}" >&2
 
 # --- 用户输入 ---
 DEFAULT_MASQUERADE_URL="https://www.iosapps.itunes.apple.com" # 默认伪装网址
@@ -416,3 +417,102 @@ echo "  tail -f /var/log/hysteria.error.log - 查看实时错误日志"
 echo "一键卸载命令："
 echo "  service hysteria stop ; rc-update del hysteria ; rm /etc/init.d/hysteria ; rm /usr/local/bin/hysteria ; rm -rf /etc/hysteria ; rm hy2.sh"
 echo "------------------------------------------------------------------------"
+}
+
+# --- 管理功能 ---
+
+do_uninstall() {
+    echo -e "${YELLOW}正在卸载 Hysteria2...${NC}"
+    read -p "确认卸载吗？将停止服务并删除配置文件与二进制文件 [y/N]: " confirm
+    case "$confirm" in
+        y|Y|yes|YES) ;;
+        *) echo "已取消。"; return ;;
+    esac
+    service hysteria stop >/dev/null 2>&1
+    rc-update del hysteria >/dev/null 2>&1
+    rm -f /etc/init.d/hysteria /usr/local/bin/hysteria
+    rm -rf /etc/hysteria
+    echo -e "${GREEN}Hysteria2 已卸载。${NC}"
+}
+
+do_start() { service hysteria start; }
+do_stop() { service hysteria stop; }
+do_restart() { service hysteria restart; }
+do_status() { service hysteria status; }
+
+do_config() {
+    if [ -f /etc/hysteria/config.yaml ]; then
+        cat /etc/hysteria/config.yaml
+    else
+        echo -e "${RED}配置文件不存在：/etc/hysteria/config.yaml（服务尚未安装）${NC}"
+    fi
+}
+
+do_logs() {
+    if [ -f /var/log/hysteria.log ]; then
+        echo -e "${YELLOW}正在查看实时日志（Ctrl+C 退出）...${NC}"
+        tail -f /var/log/hysteria.log
+    else
+        echo -e "${RED}日志文件不存在：/var/log/hysteria.log${NC}"
+    fi
+}
+
+do_logs_error() {
+    if [ -f /var/log/hysteria.error.log ]; then
+        echo -e "${YELLOW}正在查看实时错误日志（Ctrl+C 退出）...${NC}"
+        tail -f /var/log/hysteria.error.log
+    else
+        echo -e "${RED}日志文件不存在：/var/log/hysteria.error.log${NC}"
+    fi
+}
+
+show_menu() {
+    while true; do
+        echo ""
+        echo "========== Hysteria2 管理面板 =========="
+        echo "1. 安装/重装 Hysteria2"
+        echo "2. 卸载 Hysteria2"
+        echo "3. 启动服务"
+        echo "4. 停止服务"
+        echo "5. 重启服务"
+        echo "6. 查看服务状态"
+        echo "7. 查看配置文件"
+        echo "8. 查看实时日志"
+        echo "9. 查看实时错误日志"
+        echo "0. 退出"
+        echo "======================================="
+        read -p "请选择 [0-9]: " choice
+        case "$choice" in
+            1) do_install ;;
+            2) do_uninstall ;;
+            3) do_start ;;
+            4) do_stop ;;
+            5) do_restart ;;
+            6) do_status ;;
+            7) do_config ;;
+            8) do_logs ;;
+            9) do_logs_error ;;
+            0) exit 0 ;;
+            *) echo -e "${RED}无效选项，请重新输入。${NC}" ;;
+        esac
+    done
+}
+
+# --- 快捷命令分发：不带参数打开菜单 ---
+case "$1" in
+    "") show_menu ;;
+    install) do_install ;;
+    uninstall) do_uninstall ;;
+    start) do_start ;;
+    stop) do_stop ;;
+    restart) do_restart ;;
+    status) do_status ;;
+    config) do_config ;;
+    logs) do_logs ;;
+    logs-error) do_logs_error ;;
+    help|--help|-h)
+        echo "用法: sh hy2.sh [install|uninstall|start|stop|restart|status|config|logs|logs-error]"
+        echo "不带参数: 打开菜单"
+        ;;
+    *) echo -e "${RED}未知命令: $1${NC}"; echo "用法: sh hy2.sh [install|uninstall|start|stop|restart|status|config|logs|logs-error]"; exit 1 ;;
+esac
